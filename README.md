@@ -59,8 +59,18 @@ menu, under its planet.
 
 ## An effect for a vehicle
 
-From PteroSim 0.7.0 a vehicle shows a Niagara system that an `<effect>` line of its `Visual.xml` names, such as a
-rocket's plume. Make the system anywhere in `Content` of the kit's project, save everything, close the editor, and run:
+From the PteroSim release after 0.6.0 a vehicle shows a Niagara system that an `<effect>` line of its `Visual.xml`
+names, such as a rocket's plume. Try the example, a fountain of sprites copied from the engine's template:
+
+```
+python tools/build_pak.py --engine "<Unreal Engine 5.8 folder>" --pterosim "<PteroSim folder>" --level ExampleEffect --no-map --platform Win64
+```
+
+Copy `out/Win64/ExampleEffect` into `PteroSim/Mods/`, add `<effect asset="/ExampleEffect/Effects/NS_Fountain"/>` to a
+vehicle's `Visual.xml` and start PteroSim: the fountain plays at the vehicle's origin while it runs.
+
+For your own effect, make the system anywhere in `Content` of the kit's project, save everything, close the editor, and
+run:
 
 ```
 python tools/make_fx_pak.py --engine "<Unreal Engine 5.8 folder>" --pterosim "<PteroSim folder>" --platform Win64 --asset <system> --name <pak name> --install

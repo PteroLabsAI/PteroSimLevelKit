@@ -28,7 +28,8 @@ COPIED_ENGINE_SECTIONS = (
 )
 # The game places its own georeference; a level's own would be read against a class with one more property.
 PLUGINS_KEPT_OUT = ("GeoReferencing",)
-# make_example_level.py and into_plugin.py run in the kit's editor through these; both are off by default.
+# make_example_level.py, make_example_effect.py and into_plugin.py run in the kit's editor through these; both are off
+# by default.
 EDITOR_PLUGINS = ("PythonScriptPlugin", "EditorScriptingUtilities")
 
 # The engine's default map is its Open World template, which the game does not ship, so a level cooked with it as the

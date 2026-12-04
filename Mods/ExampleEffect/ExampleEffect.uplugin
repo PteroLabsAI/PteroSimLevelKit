@@ -1,0 +1,13 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0",
+	"FriendlyName": "ExampleEffect",
+	"Description": "Example effect pak: a fountain of sprites a vehicle shows",
+	"Category": "Effects",
+	"CreatedBy": "",
+	"CanContainContent": true,
+	"EnabledByDefault": true,
+	"Installed": false,
+	"PteroSimLevels": []
+}
