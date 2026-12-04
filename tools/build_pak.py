@@ -136,12 +136,15 @@ def check_engine(engine: Path, target_platform: str, level: str) -> Path:
     # The editor never mounts a level whose name the engine's shadows, so its map cannot even be saved.
     engine_names = {p.stem.lower() for p in (engine / "Engine" / "Plugins").rglob("*.uplugin")}
     if level.lower() in engine_names | set(RESERVED_ROOTS):
-        fail(f"the engine has its own {level}: give your level another name")
+        fail(f"the engine has its own {level}: give your pak another name")
     return batch
 
 
-def check_level(level: str) -> None:
-    """Refuse a level the simulator would not offer: each map entry as PteroSim reads it, and the map in the level."""
+def check_level(level: str, *, with_maps: bool) -> None:
+    """Refuse a level the simulator would not offer: each map entry as PteroSim reads it, and the map in the level.
+
+    Without maps the pak holds assets alone, and its .uplugin says so with an empty list, which PteroSim takes silently.
+    """
     levels = sorted(p.name for p in (KIT / "Mods").iterdir() if p.is_dir())
     # Exactly the folder's name: the level's package root is /<folder>/, whatever the file system's case rules.
     if level not in levels:
@@ -153,10 +156,12 @@ def check_level(level: str) -> None:
     # From bytes for the editor's UTF-16; every number a double, so a huge integer is an infinity, as in PteroSim.
     fields = json.loads(descriptor.read_bytes(), parse_int=float, object_pairs_hook=unique_keys)
     entries = fields.get(LEVELS_FIELD) if isinstance(fields, dict) else None
-    if not isinstance(entries, list) or not entries:
+    if not with_maps and entries != []:
+        fail(f'{descriptor} is no pak without a map: its "{LEVELS_FIELD}" must be the empty list []')
+    if not isinstance(entries, list) or (with_maps and not entries):
         fail(
             f'{descriptor} lists no maps: "{LEVELS_FIELD}" must be a list of'
-            ' {"Map": ..., "Name": ..., "Planet": ..., "Origin": {...}}'
+            ' {"Map": ..., "Name": ..., "Planet": ..., "Origin": {...}}, or the pak is cooked with --no-map'
         )
     seen: set[bytes] = set()
     for index, entry in enumerate(entries):
@@ -182,7 +187,7 @@ def check_level(level: str) -> None:
             fail(f"{descriptor}: Map {map_path} is listed twice; PteroSim offers it once")
         seen.add(map_path.encode().lower())
     if (plugin / "Config").exists():
-        fail(f"{plugin / 'Config'} exists: a level pak carries no config, the simulator's settings stay its own")
+        fail(f"{plugin / 'Config'} exists: a pak carries no config, the simulator's settings stay its own")
 
 
 def cook(command: list[str]) -> int:
@@ -202,6 +207,7 @@ def main(argv: list[str] | None = None) -> Path:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, parents=[release_arguments()]
     )
     parser.add_argument("--level", required=True, help="the plugin folder name under Mods/")
+    parser.add_argument("--no-map", action="store_true", help="the pak holds assets and no map, as one of effects")
     args = parser.parse_args(argv)
 
     cooked_platform = COOKED_PLATFORM[args.platform]
@@ -209,7 +215,7 @@ def main(argv: list[str] | None = None) -> Path:
     engine = args.engine.resolve()
     batch = check_engine(engine, args.platform, args.level)
     editor = editor_cmd(engine)
-    check_level(args.level)
+    check_level(args.level, with_maps=not args.no_map)
     stage_release(args.pterosim, cooked_platform)
 
     command = [
@@ -247,7 +253,7 @@ def main(argv: list[str] | None = None) -> Path:
     if foreign:
         fail(
             f"the pak holds {len(foreign)} files from outside Mods/{args.level}, such as {foreign[0]}: a pak holds its "
-            "own plugin's assets and the engine's only (make_pak.py moves those the map uses from Content)"
+            "own plugin's assets and the engine's only (make_pak.py and make_fx_pak.py move those in Content)"
         )
     out: Path = KIT / "out" / args.platform / args.level
     # Copied beside it first: a copy that stops half way leaves the last good pak where it was.
@@ -260,7 +266,8 @@ def main(argv: list[str] | None = None) -> Path:
     partial.rename(out)
     # stderr writes any character of the path; stdout piped on Windows writes only the ANSI code page's.
     print(
-        f"\nLevel pak ready: {out}\nCopy that folder into <PteroSim package>/PteroSim/Mods/ and start PteroSim.",
+        f"\n{'Pak' if args.no_map else 'Level pak'} ready: {out}\n"
+        "Copy that folder into <PteroSim package>/PteroSim/Mods/ and start PteroSim.",
         file=sys.stderr,
     )
     return out

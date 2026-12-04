@@ -1,7 +1,8 @@
-"""Check a vehicle can stand on a map, or move the map and the /Game assets it uses into a level's plugin.
+"""Check a vehicle can stand on a map, or move the map or an effect and the /Game assets it uses into a pak's plugin.
 
-Runs in the kit's editor, which make_pak.py starts once for each step, with the step, the map and the plugin in the
-environment: a map the check opened is one the editor's settings then name, which the move cannot take.
+Runs in the kit's editor, which make_pak.py and make_fx_pak.py start once for each step, with the step, the map or the
+effect and the plugin in the environment: a map the check opened is one the editor's settings then name, which the
+move cannot take.
 """
 
 import json
@@ -10,7 +11,7 @@ from collections import Counter
 
 import build_pak
 import unreal
-from make_pak import CHECK, GAME, MAP_VARIABLE, PLUGIN_VARIABLE, REPORT, STEP_VARIABLE, in_plugin
+from make_pak import CHECK, GAME, MAP_VARIABLE, MOVE_EFFECT, PLUGIN_VARIABLE, REPORT, STEP_VARIABLE, in_plugin
 
 # PteroSim stands a vehicle on shapes it can query that block this channel (PteroSimCore CollisionWorldSubsystem.cpp).
 GROUND_CHANNEL = unreal.CollisionChannel.ECC_WORLD_STATIC
@@ -36,31 +37,41 @@ def uses(map_package: str, plugin: str) -> tuple[list[str], list[str]]:
     return sorted(seen), sorted(others)
 
 
-def refusal(packages: list[str], others: list[str], plugin: str) -> str:
-    """Why the map cannot be moved by script, or nothing."""
+def refusal(packages: list[str], others: list[str], plugin: str, user: str) -> str:
+    """Why the map or the effect, as user names it, cannot be moved by script, or nothing."""
     registry = unreal.AssetRegistryHelpers.get_asset_registry()
     for package in others:
         if (build_pak.KIT / "Mods" / package.split("/")[1]).is_dir():
-            return f"the map uses {package}, an asset of another pak: duplicate it in Content and use the copy"
+            return f"{user} uses {package}, an asset of another pak: duplicate it in Content and use the copy"
     for package in packages:
         assets = registry.get_assets_by_package_name(package)
         root, rest = package[1:].split("/", 1)
         if not assets:
-            return f"the map uses {package}, which does not exist: open the map and save it"
+            return f"{user} uses {package}, which does not exist: open {user} and save it"
         # World Partition and Use External Actors keep a map's actors here; a scripted move lost them (measured).
         if unreal.EditorAssetLibrary.does_directory_have_assets(f"/{root}/__ExternalActors__/{rest}", True):
             return f"{package} keeps its actors apart: make_pak moves a map without World Partition or External Actors"
         if any(asset.is_redirector() for asset in assets):
-            return f"the map uses {package}, an asset moved: right-click its folder, Update Redirector References"
+            return f"{user} uses {package}, an asset moved: right-click its folder, Update Redirector References"
         if package.startswith(GAME) and registry.get_assets_by_package_name(in_plugin(package, plugin)):
             return f"Mods/{plugin} holds {in_plugin(package, plugin)} already: rename {package} in Content"
     return ""
 
 
+def holds(package: str, kind: type[unreal.Object]) -> bool:
+    """Whether the package holds an asset of this class."""
+    assets = unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_package_name(package)
+    return any(asset.get_class() == kind.static_class() for asset in assets)
+
+
 def is_map(package: str) -> bool:
     """Whether the package holds a map."""
-    assets = unreal.AssetRegistryHelpers.get_asset_registry().get_assets_by_package_name(package)
-    return any(asset.get_class() == unreal.World.static_class() for asset in assets)
+    return holds(package, unreal.World)
+
+
+def is_effect(package: str) -> bool:
+    """Whether the package holds a Niagara system."""
+    return holds(package, unreal.NiagaraSystem)
 
 
 def unfit(opened: str, not_ground: Counter[str]) -> int:
@@ -117,11 +128,23 @@ def move(map_package: str, packages: list[str], plugin: str) -> list[str]:
 
 def main() -> None:
     """Run the step make_pak.py asked for and write its report."""
-    map_package, plugin = os.environ[MAP_VARIABLE], os.environ[PLUGIN_VARIABLE]
+    step, map_package, plugin = os.environ[STEP_VARIABLE], os.environ[MAP_VARIABLE], os.environ[PLUGIN_VARIABLE]
+    moved_before = in_plugin(map_package, plugin)
+    if step == MOVE_EFFECT and not is_effect(map_package) and is_effect(moved_before):
+        # The same command again, after a cook or an install that failed, or to cook a system changed in the plugin.
+        map_package = moved_before
     packages, others = uses(map_package, plugin)
-    if os.environ[STEP_VARIABLE] == CHECK:
+    result: dict[str, object]
+    if step == MOVE_EFFECT:
+        # Checked and moved by one editor: an effect opens no map for the editor's settings to name.
+        if is_effect(map_package):
+            refused = refusal(packages, others, plugin, "the effect")
+        else:
+            refused = f"there is no Niagara system {map_package}: right-click yours, Copy Package Path, for --asset"
+        result = {"refused": refused, "moved": [] if refused else move(map_package, packages, plugin)}
+    elif step == CHECK:
         if is_map(map_package):
-            refused = refusal(packages, others, plugin)
+            refused = refusal(packages, others, plugin, "the map")
         else:
             refused = f"there is no map {map_package}: right-click your map, Copy Package Path, and give that to --map"
         not_ground: Counter[str] = Counter()
@@ -132,7 +155,7 @@ def main() -> None:
                 f"no mesh in {map_package} or a map it holds is one a vehicle can stand on: give floors a preset such "
                 "as BlockAll"
             )
-        result: dict[str, object] = {"not_ground": not_ground, "refused": refused}
+        result = {"not_ground": not_ground, "refused": refused}
     else:
         result = {"moved": move(map_package, packages, plugin)}
     REPORT.write_text(json.dumps(result, indent="\t"), encoding="utf-8")

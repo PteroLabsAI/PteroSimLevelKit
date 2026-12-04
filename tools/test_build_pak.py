@@ -8,13 +8,14 @@ import tempfile
 from pathlib import Path
 
 import build_pak
+import make_fx_pak
 import make_pak
 
 ORIGIN = {"Latitude": -33.9321, "Longitude": 151.1723, "Altitude": 24.42}
 GOOD = {"Map": "/Level/Maps/Map", "Name": "A map", "Planet": "Earth", "Origin": ORIGIN}
 
 
-def write_level(kit: Path, entries: list[object], *, with_map: bool = True, utf16: bool = False) -> None:
+def write_level(kit: Path, entries: object, *, with_map: bool = True, utf16: bool = False) -> None:
     """A kit holding a level named Level whose .uplugin lists these entries."""
     build_pak.KIT = kit
     plugin = kit / "Mods" / "Level"
@@ -27,12 +28,12 @@ def write_level(kit: Path, entries: list[object], *, with_map: bool = True, utf1
     (plugin / "Level.uplugin").write_bytes(raw)
 
 
-def refuses(entries: list[object], *, with_map: bool = True, utf16: bool = False) -> bool:
-    """Whether check_level refuses a level named Level whose .uplugin lists these entries."""
+def refuses(entries: object, *, with_map: bool = True, utf16: bool = False, with_maps: bool = True) -> bool:
+    """Whether check_level refuses a level named Level whose .uplugin lists these entries, as a pak with maps or not."""
     with tempfile.TemporaryDirectory() as kit:
         write_level(Path(kit), entries, with_map=with_map, utf16=utf16)
         try:
-            build_pak.check_level("Level")
+            build_pak.check_level("Level", with_maps=with_maps)
         except SystemExit:
             return True
         return False
@@ -114,13 +115,13 @@ def made_plugin_is_cooked_once_its_map_is_there() -> bool:
         build_pak.KIT = Path(kit)
         make_pak.write_plugin("Pak", [{**GOOD, "Map": "/Pak/Maps/Airfield"}])
         try:
-            build_pak.check_level("Pak")
+            build_pak.check_level("Pak", with_maps=True)
             return False
         except SystemExit:
             pass
         (Path(kit) / "Mods" / "Pak" / "Content" / "Maps").mkdir()
         (Path(kit) / "Mods" / "Pak" / "Content" / "Maps" / "Airfield.umap").write_bytes(b"")
-        build_pak.check_level("Pak")
+        build_pak.check_level("Pak", with_maps=True)
         return True
 
 
@@ -151,9 +152,29 @@ def make_pak_refuses(*, name: str = "Pak", map_path: str = "/Game/Maps/Airfield"
     return ""
 
 
+# make_fx_pak.py's arguments but its --asset, for a pak named Level.
+FX = ["--engine", "UE", "--pterosim", "PteroSim", "--platform", "Win64", "--name", "Level"]
+
+
+def fx_pak_refuses(asset: str, *, levels: object = None) -> str:
+    """Why make_fx_pak.py refuses this asset for a pak whose .uplugin lists these levels, or is new; or nothing."""
+    with tempfile.TemporaryDirectory() as kit:
+        build_pak.KIT = Path(kit)
+        if levels is not None:
+            write_level(Path(kit), levels)
+        try:
+            make_fx_pak.check_pak(make_fx_pak.parse([*FX, "--asset", asset]).name)
+        except SystemExit as refused:
+            return str(refused)
+    return ""
+
+
 assert not refuses([GOOD])
 assert not refuses([{**GOOD, "Name": "Aérodrome"}], utf16=True), "the editor saves non-ASCII as UTF-16"
 assert refuses([]), "no maps"
+assert not refuses([], with_maps=False), "a pak without a map says so with an empty list"
+assert refuses([GOOD], with_maps=False), "a pak of a map is not cooked as one without"
+assert refuses(None, with_maps=False), "nor is one that says nothing of maps: PteroSim refuses it"
 assert refuses([{"Map": GOOD["Map"], "Planet": GOOD["Planet"]}]), "no Name"
 assert refuses([{"Map": GOOD["Map"], "Name": GOOD["Name"]}]), "no Planet"
 assert refuses([{**GOOD, "Planet": "Eath"}]), "a planet PteroSim does not have"
@@ -213,4 +234,8 @@ assert installs(target_platform="Win64", holds_old=False), "a first install"
 assert not installs(target_platform="Linux", holds_old=True), "a Linux pak is not put into a PteroSim for Windows"
 assert make_pak_refuses(map_path="/Game/Maps/Airfield.Airfield"), "an object path, not a package path"
 assert make_pak_refuses(map_path="C:/Program Files/Git/Game/Maps/Airfield"), "a path a shell rewrote"
-print("build_pak and make_pak: ok")
+assert not fx_pak_refuses("/Game/FX/NS_Plume"), "a first effect, no pak of that name yet"
+assert "give --name Other" in fx_pak_refuses("/Other/FX/NS_Plume"), "a system of another plugin: its name"
+assert "pak of a map" in fx_pak_refuses("/Game/FX/NS_Plume", levels=[GOOD]), "an effect is not put into a map's pak"
+assert not fx_pak_refuses("/Game/FX/NS_Plume", levels=[]), "another effect into an effect pak"
+print("build_pak, make_pak and make_fx_pak: ok")

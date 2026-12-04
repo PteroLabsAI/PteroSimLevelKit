@@ -57,6 +57,23 @@ The script moves the map and what it uses into `Mods/<name>`, cooks the pak and 
 open it from `Plugins > <name>` and run the script with `--map /<name>/...`. Restart PteroSim: the map is in the Level
 menu, under its planet.
 
+## An effect for a vehicle
+
+From PteroSim 0.7.0 a vehicle shows a Niagara system that an `<effect>` line of its `Visual.xml` names, such as a
+rocket's plume. Make the system anywhere in `Content` of the kit's project, save everything, close the editor, and run:
+
+```
+python tools/make_fx_pak.py --engine "<Unreal Engine 5.8 folder>" --pterosim "<PteroSim folder>" --platform Win64 --asset <system> --name <pak name> --install
+```
+
+- `--asset`: right-click the system in the Content Browser, Copy Package Path.
+- `--name`: as for a level's pak, and not the name of one.
+
+The script moves the system and what it uses into `Mods/<name>`, cooks the pak, installs it and ends with the line for
+the vehicle's `Visual.xml`, such as `<effect asset="/Jane_Effects/Effects/NS_Plume"/>`. Run it again with the same
+`--name` to put another system into the same pak. To change a system later, open it from `Plugins > <name>` and run
+the same command.
+
 ## When something goes wrong
 
 - The script stops with a message that says what to fix, or where its log is.
