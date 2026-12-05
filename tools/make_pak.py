@@ -32,13 +32,32 @@ FORGET_SHOWN_MAPS = "-ini:EditorPerProjectUserSettings:[/Script/UnrealEd.LevelEd
 BUILD_MESHES_AS_THEY_LOAD = "-asyncstaticmeshcompilation=off"
 # into_plugin.py's inputs in the environment, its steps and its report.
 STEP_VARIABLE, MAP_VARIABLE, PLUGIN_VARIABLE = "PTEROSIM_STEP", "PTEROSIM_MAP", "PTEROSIM_PLUGIN"
-CHECK, MOVE = "check", "move"
+CHECK, MOVE, MOVE_EFFECT = "check", "move", "move the effect"
 REPORT = build_pak.KIT / "Saved" / "make_pak.json"
 
 
 def in_plugin(package: str, name: str) -> str:
     """Where a package of Content lands in the pak's plugin, at the same path; a package of the plugin stays."""
     return f"/{name}/{package.removeprefix(GAME)}" if package.startswith(GAME) else package
+
+
+def check_source(option: str, package: str, name: str, example: str) -> None:
+    """Refuse a pak name no package root can have, and a package that is in neither Content nor the pak's plugin."""
+    if not LEVEL_NAME.fullmatch(name):
+        fail(f"{name!r} is no pak name: letters, digits and underscores, starting with a letter")
+    if ":" in package:
+        fail(
+            f"{option} {package!r} is no package path, such as {example}: if Git Bash made a file path of yours, put "
+            "MSYS_NO_PATHCONV=1 before python"
+        )
+    invalid = any(c in build_pak.INVALID_LONGPACKAGE_CHARACTERS for c in package)
+    root = package.split("/")[1] if package.startswith("/") else ""
+    # The first part of a package's path in a plugin is the plugin's name, which a pak name can be.
+    other_plugin = LEVEL_NAME.fullmatch(root) and root.lower() not in (*build_pak.RESERVED_ROOTS, name.lower())
+    if not invalid and other_plugin:
+        fail(f"{option} {package!r} is in /{root}/, not in Content: if that is a plugin of Mods/, give --name {root}")
+    if invalid or not package.startswith((GAME, f"/{name}/")):
+        fail(f"{option} {package!r} is no package path in Content or in Mods/{name}, such as {example}")
 
 
 def parse(argv: list[str]) -> argparse.Namespace:
@@ -61,21 +80,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument("--install", action="store_true", help="put the pak into the PteroSim's Mods folder")
     args = parser.parse_args(argv)
-    if not LEVEL_NAME.fullmatch(args.name):
-        fail(f"{args.name!r} is no pak name: letters, digits and underscores, starting with a letter")
-    if ":" in args.map:
-        fail(
-            f"--map {args.map!r} is no package path, such as /Game/Maps/Airfield: if Git Bash made a file path of "
-            "yours, put MSYS_NO_PATHCONV=1 before python"
-        )
-    invalid = any(c in build_pak.INVALID_LONGPACKAGE_CHARACTERS for c in args.map)
-    root = args.map.split("/")[1] if args.map.startswith("/") else ""
-    # The first part of a map's path in a plugin is the plugin's name, which a pak name can be.
-    other_plugin = LEVEL_NAME.fullmatch(root) and root.lower() not in (*build_pak.RESERVED_ROOTS, args.name.lower())
-    if not invalid and other_plugin:
-        fail(f"--map {args.map!r} is in /{root}/, not in Content: if that is a plugin of Mods/, give --name {root}")
-    if invalid or not args.map.startswith((GAME, f"/{args.name}/")):
-        fail(f"--map {args.map!r} is no package path in Content or in Mods/{args.name}, such as /Game/Maps/Airfield")
+    check_source("--map", args.map, args.name, "/Game/Maps/Airfield")
     args.origin = dict(zip(build_pak.ORIGIN_FIELDS, args.origin, strict=True))
     if not build_pak.origin_is_valid(args.origin):
         fail(f"--origin takes {build_pak.ORIGIN_RULE}")
@@ -106,11 +111,11 @@ def install(out: Path, pterosim: Path, target_platform: str, name: str) -> None:
         try:
             installed.rename(replaced)
         except OSError:
-            fail(f"{installed} is in use: close PteroSim and run make_pak.py again")
+            fail(f"{installed} is in use: close PteroSim and run {Path(sys.argv[0]).name} again")
     shutil.copytree(out, installed)
     if replaced.exists():
         shutil.rmtree(replaced)
-    print(f"Installed in {installed}: restart PteroSim to see it in the Level menu.", file=sys.stderr)
+    print(f"Installed in {installed}: restart PteroSim.", file=sys.stderr)
 
 
 def run_editor(engine: Path, step: str, map_package: str, name: str) -> Any:
