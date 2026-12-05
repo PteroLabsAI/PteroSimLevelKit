@@ -113,8 +113,3 @@ starts over when the run is reset, and is switched off when the run ends, a cras
 - PteroSim places no vehicle on the map: give the floor a collision preset that blocks `WorldStatic`, such as BlockAll,
   and simple collision if its mesh is set to Use Simple Collision As Complex.
 - The map is not in the Level menu: search `PteroSim/Saved/Logs/PteroSim.log` for `PteroSimLevels:`.
-
-## For PteroSim's maintainers
-
-A PteroSim release holds, in `LevelKit/`, its registries and the kit project `tools/make_kit.py` wrote, which
-`build_pak.py` copies into the kit. `make_kit.py --out <kit folder>` writes that project from a PteroSim tree.
