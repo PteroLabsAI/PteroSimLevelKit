@@ -84,6 +84,29 @@ the vehicle's `Visual.xml`, such as `<effect asset="/Jane_Effects/Effects/NS_Plu
 `--name` to put another system into the same pak. To change a system later, open it from `Plugins > <name>` and run
 the same command.
 
+### Placing an effect and driving it from the flight model
+
+An `<effect>` line is placed the way a fixture's line is: `xyz` in metres and `rpy` in degrees, from the airframe or
+from the part, gimbal stage or fixture that `parent` names. Each `<param>` inside it sets a float parameter of the
+system on every frame of a run, from a JSBSim property:
+
+```xml
+<effect asset="/Jane_Effects/Effects/NS_Plume" xyz="-1.2 0 0" rpy="0 0 180" parent="nozzle">
+  <param name="Thrust" source="propulsion/engine/thrust-lbs" input="0 50000"/>
+</effect>
+```
+
+- `name`: a float in the system's User Parameters, written with or without `User.`.
+- `source`: the property. It can be one that a logic graph of the vehicle declares and a row of its Controls.xml
+  writes from a channel, so a script or the autopilot decides when it changes.
+- `input`: the property's values that map to 0 and 1. Past them the parameter stays at 0 or 1.
+
+PteroSim refuses to start a vehicle if its system lacks the parameter, a `<param>` sets one parameter twice, or the
+model lacks the property.
+
+The system runs on the simulation's clock. It starts with the vehicle's run, stands still while the run is held,
+starts over when the run is reset, and is switched off when the run ends, a crash included.
+
 ## When something goes wrong
 
 - The script stops with a message that says what to fix, or where its log is.
