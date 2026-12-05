@@ -3,7 +3,7 @@
 	"Version": 1,
 	"VersionName": "1.0",
 	"FriendlyName": "ExampleEffect",
-	"Description": "Example effect pak: a fountain of sprites a vehicle shows",
+	"Description": "Example effect pak: a fountain a vehicle shows, a burst and a spray that play once",
 	"Category": "Effects",
 	"CreatedBy": "",
 	"CanContainContent": true,

@@ -60,14 +60,16 @@ menu, under its planet.
 ## An effect for a vehicle
 
 From the PteroSim release after 0.6.0 a vehicle shows a Niagara system that an `<effect>` line of its `Visual.xml`
-names, such as a rocket's plume. Try the example, a fountain of sprites copied from the engine's template:
+names, such as a rocket's plume. Try the example pak, three systems copied from the engine's templates: a fountain,
+which runs as long as it is shown, and a burst and a spray, which play once and end:
 
 ```
 python tools/build_pak.py --engine "<Unreal Engine 5.8 folder>" --pterosim "<PteroSim folder>" --level ExampleEffect --no-map --platform Win64
 ```
 
 Copy `out/Win64/ExampleEffect` into `PteroSim/Mods/`, add `<effect asset="/ExampleEffect/Effects/NS_Fountain"/>` to a
-vehicle's `Visual.xml` and start PteroSim: the fountain plays at the vehicle's origin while it runs.
+vehicle's `Visual.xml` and start PteroSim: the fountain plays at the vehicle's origin while it runs. A script plays a
+system once where an aircraft stands with the SDK's `aircraft.play_effect("/ExampleEffect/Effects/NS_Burst")`.
 
 For your own effect, make the system anywhere in `Content` of the kit's project, save everything, close the editor, and
 run:
