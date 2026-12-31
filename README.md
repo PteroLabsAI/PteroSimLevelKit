@@ -59,7 +59,7 @@ menu, under its planet.
 
 ## An effect for a vehicle
 
-From the PteroSim release after 0.6.0 a vehicle shows a Niagara system that an `<effect>` line of its `Visual.xml`
+A vehicle shows a Niagara system that an `<effect>` line of its `Visual.xml`
 names, such as a rocket's plume. Try the example pak, three systems copied from the engine's templates: a fountain,
 which runs as long as it is shown, and a burst and a spray, which play once and end:
 
